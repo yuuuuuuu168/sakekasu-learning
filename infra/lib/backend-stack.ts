@@ -75,7 +75,7 @@ export class BackendStack extends Stack {
       functionName: `sakekasu-learning-${envName}-api`,
       entry: path.join(here, '../lambda/api/index.ts'),
       handler: 'handler',
-      runtime: lambda.Runtime.NODEJS_22_X,
+      runtime: lambda.Runtime.NODEJS_24_X,
       architecture: lambda.Architecture.ARM_64,
       // CPU はメモリに比例して割り当てられる。512MB だとコールドスタートと問題 JSON（数 MB）の
       // 解析に 1 秒前後かかっていたため、1 vCPU 分を割り当てる（利用は少ないので費用はほぼ増えない）
@@ -90,7 +90,7 @@ export class BackendStack extends Stack {
         format: OutputFormat.ESM,
         minify: true,
         sourceMap: true,
-        target: 'node22',
+        target: 'node24',
         // ESM で CommonJS 依存（AWS SDK の一部）を読むための require 定義
         banner: "import { createRequire } from 'module';const require = createRequire(import.meta.url);",
       },
