@@ -34,8 +34,8 @@ def test_claude_api_first_then_bedrock():
 
 
 def test_chat_model_can_be_changed():
-    env = {**FEDERATION_ENV, "ANTHROPIC_MODEL_CHAT": "claude-sonnet-5-5"}
-    assert model_chain(env)[0] == ModelChoice("anthropic", "claude-sonnet-5-5")
+    env = {**FEDERATION_ENV, "ANTHROPIC_MODEL_CHAT": "claude-sonnet-5-6"}
+    assert model_chain(env)[0] == ModelChoice("anthropic", "claude-sonnet-5-6")
 
 
 def test_bedrock_only_without_federation():
