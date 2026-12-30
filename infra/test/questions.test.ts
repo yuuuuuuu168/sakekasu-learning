@@ -32,7 +32,6 @@ const { loadExam } = await import('../lambda/api/questions');
 
 const put = (key: string, name: string, etag: string) =>
   objects.set(key, { body: JSON.stringify({ name, questions: [] }), etag });
-const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe('問題データのキャッシュ', () => {
   beforeEach(() => {
@@ -48,15 +47,24 @@ describe('問題データのキャッシュ', () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
-  it('TTL 切れでは手元の版をすぐ返し、裏で取り直した版を次から返す', async () => {
-    put('c/swr.json', 'v1', '"1"');
-    await loadExam('c', 'swr');
-    put('c/swr.json', 'v2', '"2"');
+  it('TTL 切れでは確かめ直し、差し替えた版をその呼び出しから返す', async () => {
+    put('c/expired.json', 'v1', '"1"');
+    await loadExam('c', 'expired');
+    put('c/expired.json', 'v2', '"2"');
     vi.advanceTimersByTime(6 * 60 * 1000);
 
-    expect((await loadExam('c', 'swr'))?.name).toBe('v1');
-    await flush();
-    expect((await loadExam('c', 'swr'))?.name).toBe('v2');
+    expect((await loadExam('c', 'expired'))?.name).toBe('v2');
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('確かめ直しの最中に重ねて呼ばれても、S3 は 1 回だけ読む', async () => {
+    put('c/parallel.json', 'v1', '"1"');
+    await loadExam('c', 'parallel');
+    put('c/parallel.json', 'v2', '"2"');
+    vi.advanceTimersByTime(6 * 60 * 1000);
+
+    const exams = await Promise.all([loadExam('c', 'parallel'), loadExam('c', 'parallel')]);
+    expect(exams.map((e) => e?.name)).toEqual(['v2', 'v2']);
     expect(send).toHaveBeenCalledTimes(2);
   });
 
@@ -66,7 +74,6 @@ describe('問題データのキャッシュ', () => {
     vi.advanceTimersByTime(6 * 60 * 1000);
 
     await loadExam('c', 'same');
-    await flush();
     expect(send).toHaveBeenLastCalledWith(
       expect.objectContaining({ input: expect.objectContaining({ IfNoneMatch: '"1"' }) }),
     );
@@ -83,13 +90,10 @@ describe('問題データのキャッシュ', () => {
     send.mockRejectedValueOnce(new Error('network'));
 
     expect((await loadExam('c', 'fail'))?.name).toBe('v1');
-    await flush();
     expect(error).toHaveBeenCalled();
     error.mockRestore();
 
     put('c/fail.json', 'v2', '"2"');
-    await loadExam('c', 'fail');
-    await flush();
     expect((await loadExam('c', 'fail'))?.name).toBe('v2');
   });
 
