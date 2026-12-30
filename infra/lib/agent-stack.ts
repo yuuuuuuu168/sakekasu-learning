@@ -29,7 +29,7 @@ export const DEFAULT_FALLBACK_MODEL_ID = '';
 
 /**
  * Claude API のモデル（AI チャットの既定の呼び先）。Max プランに付く月々のクレジットで払う。
- * 品質が足りなければ claude-sonnet-5-5 に上げる（`-c agentAnthropicModel=...`）。
+ * 品質が足りなければ claude-sonnet-5-6 に上げる（`-c agentAnthropicModel=...`）。
  */
 export const DEFAULT_ANTHROPIC_MODEL_CHAT = 'claude-haiku-5-5';
 

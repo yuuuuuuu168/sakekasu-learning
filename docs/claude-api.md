@@ -63,7 +63,7 @@ context を消せばいつでもその状態に戻せる。
 | 環境変数 | 値 | 意味 |
 | --- | --- | --- |
 | `LLM_PROVIDER` | `anthropic` / `bedrock` | 既定の呼び先。ID 連携の値が無ければ `bedrock` |
-| `ANTHROPIC_MODEL_CHAT` | `claude-haiku-5-5` | Claude API のモデル。品質が足りなければ `-c agentAnthropicModel=claude-sonnet-5-5` |
+| `ANTHROPIC_MODEL_CHAT` | `claude-haiku-5-5` | Claude API のモデル。品質が足りなければ `-c agentAnthropicModel=claude-sonnet-5-6` |
 | `ANTHROPIC_FEDERATION_RULE_ID` ほか 3 つ | `cdk.json` の値 | ID 連携で交換するルール・組織・サービスアカウント・ワークスペース |
 | `MODEL_ID` / `FALLBACK_MODEL_ID` | `global.moonshotai.kimi-k3` / なし | 控えの Bedrock のモデル（従来どおり） |
 
