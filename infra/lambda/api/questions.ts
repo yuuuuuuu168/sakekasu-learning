@@ -2,10 +2,12 @@
  * 非公開バケットに置いた問題 JSON を読む。
  *
  * 問題 JSON は資格1つで数 MB あり、取得と解析に数百 ms かかる。問題は頻繁には
- * 変わらないため、実行環境ごとにキャッシュし、TTL を過ぎたら手元の版をそのまま
- * 返しつつ裏で ETag つきの条件付き GET で確かめ直す（変わっていなければ本文を
- * 取り直さない）。TTL を置くのは、問題を差し替えたときに古い実行環境が延々と
- * 旧版を返さないようにするため。
+ * 変わらないため、実行環境ごとにキャッシュし、TTL を過ぎたら ETag つきの条件付き GET で
+ * 確かめ直してから返す（変わっていなければ本文を取り直さない）。TTL を置くのは、
+ * 問題を差し替えたときに古い実行環境が延々と旧版を返さないようにするため。
+ *
+ * 手元の版を先に返して裏で確かめ直すことはしない。Lambda は応答を返すと止まるので、
+ * 裏の取得が次の呼び出しまで進まず、差し替えた後も旧版を返す回数が増える。
  */
 import { GetObjectCommand, NoSuchKey, S3Client, S3ServiceException } from '@aws-sdk/client-s3';
 import type { Catalog, ExamFile } from '../../../shared/types';
@@ -52,15 +54,17 @@ async function getJson<T>(key: string): Promise<T | null> {
   const hit = cache.get(key);
   if (!hit) return (await fetchJson(key)).value as T | null;
 
-  if (hit.expiresAt <= Date.now() && !hit.refreshing) {
-    hit.refreshing = fetchJson(key, hit);
+  if (hit.expiresAt > Date.now()) return hit.value as T | null;
+
+  hit.refreshing ??= fetchJson(key, hit);
+  try {
+    return (await hit.refreshing).value as T | null;
+  } catch (err) {
     // 失敗したら手元の版を使い続け、次の呼び出しでまた確かめる
-    hit.refreshing.catch((err: unknown) => {
-      console.error(`問題データの再取得に失敗しました（${key}）`, err);
-      hit.refreshing = undefined;
-    });
+    console.error(`問題データの再取得に失敗しました（${key}）`, err);
+    hit.refreshing = undefined;
+    return hit.value as T | null;
   }
-  return hit.value as T | null;
 }
 
 export async function loadCatalog(): Promise<Catalog> {
