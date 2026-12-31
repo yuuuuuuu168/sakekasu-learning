@@ -12,6 +12,7 @@ import { loadConfig } from './config';
 import './index.css';
 import { ExamPage } from './pages/ExamPage';
 import { HomePage } from './pages/HomePage';
+import { LabPage } from './pages/LabPage';
 import { QuestionPage } from './pages/QuestionPage';
 
 const router = createBrowserRouter([
@@ -21,6 +22,7 @@ const router = createBrowserRouter([
       { path: '/', element: <HomePage /> },
       { path: '/exams/:category/:exam', element: <ExamPage /> },
       { path: '/exams/:category/:exam/q/:id', element: <QuestionPage /> },
+      { path: '/exams/:category/:exam/labs/:id', element: <LabPage /> },
       { path: '*', element: <ErrorMessage message="ページが見つかりません" /> },
     ],
   },

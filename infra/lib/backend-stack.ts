@@ -155,6 +155,8 @@ export class BackendStack extends Stack {
       ['/exams/{category}/{exam}/drill', apigw.HttpMethod.PATCH],
       ['/exams/{category}/{exam}/archive', apigw.HttpMethod.PUT],
       ['/exams/{category}/{exam}/archive', apigw.HttpMethod.DELETE],
+      ['/exams/{category}/{exam}/labs/{id}', apigw.HttpMethod.GET],
+      ['/exams/{category}/{exam}/labs/{id}/result', apigw.HttpMethod.POST],
     ];
     for (const [routePath, method] of routes) {
       this.httpApi.addRoutes({ path: routePath, methods: [method], integration });

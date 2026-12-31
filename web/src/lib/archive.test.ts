@@ -11,6 +11,8 @@ const exam = (id: string, archivedAt: string | null): CatalogExam => ({
   mastery,
   drill: false,
   archivedAt,
+  labCount: 0,
+  labMastery: { mastered: 0, shaky: 0, weak: 0, unanswered: 0 },
 });
 
 describe('splitArchived', () => {
