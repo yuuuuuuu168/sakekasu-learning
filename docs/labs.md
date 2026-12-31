@@ -19,11 +19,13 @@ content/<分野>/<資格>/labs/<課題ID>/
   check.sh      採点する
   solution.sh   模範解答を当てる（検証用）
   cleanup.sh    Namespace の外に作ったものを消す（任意）
+content/<分野>/<資格>/labs/kubernetes-version
+                クラスタの Kubernetes の版（kind のノードイメージのタグ）。試験の環境の版に合わせる
 ```
 
 - 課題 ID は問題番号と同じ文字の決まり（英数字と `. _ -`）。同じ資格の問題番号と重ねない
 - ビルド（`infra/scripts/questions/labs.ts`）が読むのは `lab.json` と Markdown だけ。スクリプトは置き忘れが
-  無いことだけを確かめる
+  無いことだけを確かめる。`kubernetes-version` は `lab.sh` だけが使う
 - 課題が正しく採点できるかは、content リポジトリの CI が kind で確かめる（`./lab.sh verify`。初期状態では不合格、
   模範解答を当てると合格）
 
