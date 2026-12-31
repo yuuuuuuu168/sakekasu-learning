@@ -5,6 +5,8 @@ import type {
   ArchiveResponse,
   CatalogResponse,
   DiagramResponse,
+  LabDetailResponse,
+  LabResultResponse,
   QuestionDetailResponse,
   QuestionListResponse,
   ResetProgressResponse,
@@ -94,4 +96,12 @@ export const api = {
     request<ArchiveResponse>('PUT', `${examPath(category, exam)}/archive`),
   unarchive: (category: string, exam: string) =>
     request<ArchiveResponse>('DELETE', `${examPath(category, exam)}/archive`),
+  lab: (category: string, exam: string, id: string) =>
+    request<LabDetailResponse>('GET', `${examPath(category, exam)}/labs/${encodeURIComponent(id)}`),
+  labResult: (category: string, exam: string, id: string, passed: boolean) =>
+    request<LabResultResponse>(
+      'POST',
+      `${examPath(category, exam)}/labs/${encodeURIComponent(id)}/result`,
+      { passed },
+    ),
 };

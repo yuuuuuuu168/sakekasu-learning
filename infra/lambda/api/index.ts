@@ -11,6 +11,8 @@
  * PATCH  /exams/{category}/{exam}/drill                  演習をどこまで進めたかを残す
  * PUT    /exams/{category}/{exam}/archive                合格した資格をアーカイブする（履歴は残す）
  * DELETE /exams/{category}/{exam}/archive                アーカイブから戻す
+ * GET    /exams/{category}/{exam}/labs/{id}              実技ラボの課題文・ヒント・模範解答
+ * POST   /exams/{category}/{exam}/labs/{id}/result       実技ラボの結果（手元で採点した合否）を記録する
  *
  * API とは別に、EventBridge のスケジュールから { warmup: true } で数分おきに呼ばれる。
  * 1 問を考えている間に実行環境が回収され、「回答する」がコールドスタートと問題 JSON の
@@ -18,12 +20,16 @@
  *
  * 正解と解説は回答を送るまで返さない。採点もサーバーで行い、記録の正しさを
  * クライアントの自己申告に頼らない。
+ *
+ * 実技ラボだけは別で、手元の kind で解いて採点するものなので、合否は自己申告で記録する。
+ * 模範解答も課題文と一緒に返す（画面では折りたたんでおく）。
  */
 import type {
   APIGatewayProxyEventV2WithJWTAuthorizer,
   APIGatewayProxyResultV2,
 } from 'aws-lambda';
 import { QUESTION_ID, SLUG } from '../../../shared/ids';
+import { LAB_PROGRESS_PREFIX, labProgressId } from '../../../shared/labs';
 import { emptyMasteryCounts, isCorrect, masteryOf } from '../../../shared/mastery';
 import { randomUUID } from 'node:crypto';
 import { DRILL_FILTERS, DRILL_ORDERS } from '../../../shared/drill';
@@ -36,6 +42,9 @@ import type {
   DiagramResponse,
   Drill,
   ExamFile,
+  LabDetailResponse,
+  LabResultRequest,
+  LabResultResponse,
   QuestionDetailResponse,
   QuestionListResponse,
   ResetProgressResponse,
@@ -107,27 +116,52 @@ async function requireQuestion(event: Event) {
   return { ...ctx, id, question: ctx.file.questions[index], number: index + 1 };
 }
 
+async function requireLab(event: Event) {
+  const ctx = await requireExam(event);
+  const id = pathParam(event, 'id', QUESTION_ID);
+  const labs = ctx.file.labs ?? [];
+  const index = labs.findIndex((lab) => lab.id === id);
+  if (index < 0) throw new HttpError(404, '課題が見つかりません');
+  return { ...ctx, id, labs, index, lab: labs[index] };
+}
+
 async function getCatalog(userId: string): Promise<CatalogResponse> {
   const [catalog, items] = await Promise.all([loadCatalog(), listAllProgress(userId)]);
   return {
     categories: catalog.categories.map(({ exams, ...category }) => ({
       ...category,
-      exams: exams.map(({ questionIds, ...exam }) => {
+      exams: exams.map(({ questionIds, labIds, ...exam }) => {
         const prefix = examPrefix(exam.category, exam.exam);
         // 問題を削除した後も履歴は残るため、今ある問題の履歴だけを数える
         const ids = questionIds && new Set(questionIds);
+        const labs = new Set(labIds ?? []);
         const mastery = emptyMasteryCounts();
+        const labMastery = emptyMasteryCounts();
         for (const item of items) {
           if (!item.qkey.startsWith(prefix)) continue;
-          if (ids && !ids.has(item.qkey.slice(prefix.length))) continue;
+          const id = item.qkey.slice(prefix.length);
+          // 実技ラボの結果は問題の習熟度に混ぜず、別に数える
+          if (id.startsWith(LAB_PROGRESS_PREFIX)) {
+            if (labs.has(id.slice(LAB_PROGRESS_PREFIX.length))) labMastery[masteryOf(item.history)]++;
+            continue;
+          }
+          if (ids && !ids.has(id)) continue;
           mastery[masteryOf(item.history)]++;
         }
         // 問題番号の一覧が無い古いカタログでは消えた問題の履歴も数えるため、負にならないよう丸める
         const answered = mastery.mastered + mastery.shaky + mastery.weak;
         mastery.unanswered = Math.max(0, exam.questionCount - answered);
+        labMastery.unanswered = labs.size - (labMastery.mastered + labMastery.shaky + labMastery.weak);
         const drill = items.some((item) => item.qkey === drillKey(exam.category, exam.exam));
         const archive = items.find((item) => item.qkey === archiveKey(exam.category, exam.exam));
-        return { ...exam, mastery, drill, archivedAt: archive?.archivedAt ?? null };
+        return {
+          ...exam,
+          mastery,
+          drill,
+          archivedAt: archive?.archivedAt ?? null,
+          labCount: labs.size,
+          labMastery,
+        };
       }),
     })),
   };
@@ -158,7 +192,34 @@ async function getQuestionList(event: Event, userId: string): Promise<QuestionLi
     mastery[progress.mastery]++;
     return { ...progress, number: i + 1 };
   });
-  return { exam: summary, mastery, questions, drill: resumableDrill(drill, file), archivedAt };
+  const labs = (file.labs ?? []).map((lab) => ({
+    ...toProgress(lab.id, progressMap.get(labProgressId(lab.id))),
+    title: lab.title,
+    domain: lab.domain,
+    minutes: lab.minutes,
+  }));
+  return { exam: summary, mastery, questions, drill: resumableDrill(drill, file), archivedAt, labs };
+}
+
+async function getLab(event: Event, userId: string): Promise<LabDetailResponse> {
+  const { category, exam, id, labs, index, lab } = await requireLab(event);
+  const item = await getProgress(userId, category, exam, labProgressId(id));
+  return {
+    ...lab,
+    number: index + 1,
+    total: labs.length,
+    prev: labs[index - 1]?.id ?? null,
+    next: labs[index + 1]?.id ?? null,
+    progress: toProgress(id, item),
+  };
+}
+
+async function postLabResult(event: Event, userId: string): Promise<LabResultResponse> {
+  const { category, exam, id } = await requireLab(event);
+  const { passed } = (parseBody(event) ?? {}) as Partial<LabResultRequest>;
+  if (typeof passed !== 'boolean') throw new HttpError(400, '結果の指定が不正です');
+  const item = await recordAnswer(userId, category, exam, labProgressId(id), passed);
+  return { progress: toProgress(id, item) };
 }
 
 /**
@@ -329,6 +390,10 @@ async function route(event: Event): Promise<APIGatewayProxyResultV2> {
         const res: ArchiveResponse = { archivedAt: null };
         return json(200, res);
       }
+      case 'GET /exams/{category}/{exam}/labs/{id}':
+        return json(200, await getLab(event, userId));
+      case 'POST /exams/{category}/{exam}/labs/{id}/result':
+        return json(200, await postLabResult(event, userId));
       default:
         return errorJson(404, 'not found');
     }

@@ -48,10 +48,24 @@ export function HomePage() {
                     {exam.drill && (
                       <p className="text-xs font-semibold text-accent">途中の演習があります</p>
                     )}
-                    <p className="text-xs tabular-nums text-muted">
-                      回答済み <span className="font-semibold text-ink-2">{answered}</span> / {exam.questionCount} 問
-                    </p>
-                    <MasteryBar counts={exam.mastery} total={exam.questionCount} />
+                    {exam.questionCount > 0 && (
+                      <>
+                        <p className="text-xs tabular-nums text-muted">
+                          回答済み <span className="font-semibold text-ink-2">{answered}</span> / {exam.questionCount} 問
+                        </p>
+                        <MasteryBar counts={exam.mastery} total={exam.questionCount} />
+                      </>
+                    )}
+                    {exam.labCount > 0 && (
+                      <>
+                        <p className="text-xs tabular-nums text-muted">
+                          実技ラボ 記録済み{' '}
+                          <span className="font-semibold text-ink-2">{exam.labCount - exam.labMastery.unanswered}</span> /{' '}
+                          {exam.labCount} 課題
+                        </p>
+                        {exam.questionCount === 0 && <MasteryBar counts={exam.labMastery} total={exam.labCount} />}
+                      </>
+                    )}
                   </div>
                 </Link>
               );

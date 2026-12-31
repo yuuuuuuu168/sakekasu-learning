@@ -11,6 +11,10 @@ const exam: ExamFile = {
     { id: 'Q-1', question: '問1', choices: ['a', 'b', 'c', 'd'], answers: [2], explanations: ['1', '2', '3', '4'] },
     { id: 'Q-2', question: '問2（2 つ選択）', choices: ['a', 'b', 'c', 'd', 'e'], answers: [0, 3], explanations: ['1', '2', '3', '4', '5'], diagramChoices: [0, 2] },
   ],
+  labs: [
+    { id: 'L-1', title: '課題1', domain: 'Storage', minutes: 10, task: '# 課題1\n\n本文', hints: 'ヒント', solution: '解答1' },
+    { id: 'L-2', title: '課題2', task: '本文2', solution: '解答2' },
+  ],
 };
 
 const store = new Map<string, { history: boolean[]; attempts: number; qkey: string }>();
@@ -32,7 +36,7 @@ vi.mock('../lambda/api/questions', () => ({
         category: 'aws',
         name: 'AWS',
         order: 1,
-        exams: [{ category: 'aws', exam: 'dop-c02', name: 'DOP', order: 1, questionCount: 2, questionIds: ['Q-1', 'Q-2'] }],
+        exams: [{ category: 'aws', exam: 'dop-c02', name: 'DOP', order: 1, questionCount: 2, questionIds: ['Q-1', 'Q-2'], labIds: ['L-1', 'L-2'] }],
       },
     ],
   }),
@@ -218,6 +222,68 @@ describe('API', () => {
     loadExam.mockClear();
     await expect(handler({ warmup: true })).resolves.toBeUndefined();
     expect(loadExam).toHaveBeenCalledWith('aws', 'dop-c02');
+  });
+
+  describe('実技ラボ', () => {
+    const detail = 'GET /exams/{category}/{exam}/labs/{id}';
+    const result = 'POST /exams/{category}/{exam}/labs/{id}/result';
+
+    it('課題文・ヒント・模範解答と、前後の課題を返す', async () => {
+      const { status, body } = await call(event(detail, q('L-1')));
+      expect(status).toBe(200);
+      expect(body).toMatchObject({ id: 'L-1', title: '課題1', hints: 'ヒント', solution: '解答1', number: 1, total: 2 });
+      expect(body.prev).toBeNull();
+      expect(body.next).toBe('L-2');
+      expect(body.progress.mastery).toBe('unanswered');
+
+      const last = await call(event(detail, q('L-2')));
+      expect(last.body.prev).toBe('L-1');
+      expect(last.body.next).toBeNull();
+    });
+
+    it('合否を記録し、2 回続けて合格でバッチリになる', async () => {
+      const first = await call(event(result, q('L-1'), { passed: true }));
+      expect(first.status).toBe(200);
+      expect(first.body.progress).toMatchObject({ id: 'L-1', mastery: 'shaky', attempts: 1 });
+      const second = await call(event(result, q('L-1'), { passed: true }));
+      expect(second.body.progress.mastery).toBe('mastered');
+      expect((await call(event(detail, q('L-1')))).body.progress.mastery).toBe('mastered');
+    });
+
+    it('実技ラボの結果は、問題の習熟度に混ぜずに数える', async () => {
+      await call(event(result, q('L-1'), { passed: false }));
+
+      const catalog = (await call(event('GET /catalog'))).body.categories[0].exams[0];
+      expect(catalog.labCount).toBe(2);
+      expect(catalog.labMastery).toEqual({ mastered: 0, shaky: 0, weak: 1, unanswered: 1 });
+      expect(catalog.mastery.unanswered).toBe(2);
+      expect(catalog).not.toHaveProperty('labIds');
+
+      const list = (await call(event('GET /exams/{category}/{exam}/questions', q('')))).body;
+      expect(list.labs).toEqual([
+        expect.objectContaining({ id: 'L-1', title: '課題1', domain: 'Storage', minutes: 10, mastery: 'weak', attempts: 1 }),
+        expect.objectContaining({ id: 'L-2', title: '課題2', mastery: 'unanswered', attempts: 0 }),
+      ]);
+      // 課題文と模範解答は一覧に載せない
+      expect(list.labs[0]).not.toHaveProperty('task');
+      expect(list.labs[0]).not.toHaveProperty('solution');
+      expect(list.mastery.unanswered).toBe(2);
+    });
+
+    it('カタログの集計には、削除された課題の履歴を数えない', async () => {
+      store.set('aws/dop-c02#lab:OLD-1', { qkey: 'aws/dop-c02#lab:OLD-1', history: [true, true], attempts: 2 });
+      const catalog = (await call(event('GET /catalog'))).body.categories[0].exams[0];
+      expect(catalog.labMastery).toEqual({ mastered: 0, shaky: 0, weak: 0, unanswered: 2 });
+      expect(catalog.mastery.unanswered).toBe(2);
+    });
+
+    it('不正な結果や存在しない課題を弾く', async () => {
+      expect((await call(event(result, q('L-1'), { passed: 'yes' }))).status).toBe(400);
+      expect((await call(event(result, q('L-1'), {}))).status).toBe(400);
+      expect((await call(event(result, q('L-9'), { passed: true }))).status).toBe(404);
+      expect((await call(event(detail, q('Q-1')))).status).toBe(404);
+      expect((await call(event(detail, { category: 'aws', exam: 'nope', id: 'L-1' }))).status).toBe(404);
+    });
   });
 
   describe('演習の続き', () => {

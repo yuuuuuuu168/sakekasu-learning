@@ -9,6 +9,7 @@
  *   content/<category>/<exam>/*.md        問題メモ（複数ファイル可）
  *   content/<category>/<exam>/diagrams/<問題番号>/<問題番号>_選択肢<番号>_<正解|不正解>.drawio.png
  *                                          選択肢ごとの図解（任意。draw.io のデータ入り PNG）
+ *   content/<category>/<exam>/labs/<課題ID>/  実技ラボ（任意。形式は labs.ts）
  *
  * 出力:
  *   build/questions/catalog.json
@@ -24,6 +25,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SLUG } from '../../../shared/ids';
 import type { Catalog, ExamFile } from '../../../shared/types';
+import { readLabs } from './labs';
 import { parseQuestions } from './parse';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -120,7 +122,19 @@ export function buildQuestions(contentDir = CONTENT_DIR) {
         if (choices.length > 0) question.diagramChoices = choices.sort((a, b) => a - b);
       }
 
-      exams.push({ category, exam, name: examMeta.name, code: examMeta.code, questions });
+      const labs = readLabs(examDir, `${category}/${exam}`);
+      for (const lab of labs) {
+        if (ids.has(lab.id)) throw new Error(`${category}/${exam}: 課題 ID ${lab.id} が問題番号と重複しています`);
+      }
+
+      exams.push({
+        category,
+        exam,
+        name: examMeta.name,
+        code: examMeta.code,
+        questions,
+        ...(labs.length > 0 ? { labs } : {}),
+      });
       summary.exams.push({
         category,
         exam,
@@ -129,6 +143,7 @@ export function buildQuestions(contentDir = CONTENT_DIR) {
         order: examMeta.order ?? 100,
         questionCount: questions.length,
         questionIds: questions.map((q) => q.id),
+        ...(labs.length > 0 ? { labIds: labs.map((lab) => lab.id) } : {}),
       });
     }
     summary.exams.sort((a, b) => a.order - b.order || a.exam.localeCompare(b.exam));
@@ -150,7 +165,10 @@ function main() {
   if (exams.length === 0) throw new Error(`${CONTENT_DIR} に資格が1つもありません`);
 
   for (const c of catalog.categories) {
-    for (const e of c.exams) console.log(`${c.category}/${e.exam}: ${e.questionCount} 問`);
+    for (const e of c.exams) {
+      const labs = e.labIds?.length ? `、実技ラボ ${e.labIds.length} 課題` : '';
+      console.log(`${c.category}/${e.exam}: ${e.questionCount} 問${labs}`);
+    }
   }
   if (checkOnly) return;
 

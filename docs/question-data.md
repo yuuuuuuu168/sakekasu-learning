@@ -1,6 +1,6 @@
 # 問題データの置き場所
 
-問題文・選択肢・正解・解説・図解（PNG と設計 JSON）は、このリポジトリには置かない。
+問題文・選択肢・正解・解説・図解（PNG と設計 JSON）と、実技ラボの課題（[labs.md](labs.md)）は、このリポジトリには置かない。
 非公開リポジトリ [sakekasu-learning-content](https://github.com/yuuuuuuu168/sakekasu-learning-content) にだけ置き、
 デプロイ時に取得して非公開の S3 バケットへ同期する。このリポジトリを public にしても問題データが見えないようにするため。
 

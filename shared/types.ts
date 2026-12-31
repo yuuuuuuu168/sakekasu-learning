@@ -22,6 +22,26 @@ export interface QuestionRecord {
   diagramChoices?: number[];
 }
 
+/**
+ * 実技ラボ 1 課題分（非公開バケットにだけ置く）。手元の kind で解き、結果は画面で自己申告する。
+ * 初期状態を作るスクリプトと採点スクリプトは content リポジトリにあり、ここには載せない
+ */
+export interface LabRecord {
+  /** 課題 ID（labs/ の下のディレクトリ名。例: CKA-L001）。URL と履歴のキーに使う */
+  id: string;
+  title: string;
+  /** 出題範囲（公式カリキュラムの分野名） */
+  domain?: string;
+  /** 目安の分数 */
+  minutes?: number;
+  /** 課題文（Markdown） */
+  task: string;
+  /** ヒント（Markdown）。無い課題もある */
+  hints?: string;
+  /** 模範解答と解説（Markdown） */
+  solution: string;
+}
+
 /** 問題ビルドが出力する資格1つ分のファイル（questions/<category>/<exam>.json） */
 export interface ExamFile {
   category: string;
@@ -29,6 +49,8 @@ export interface ExamFile {
   name: string;
   code?: string;
   questions: QuestionRecord[];
+  /** 実技ラボ。この項目より前にビルドしたファイルには無い */
+  labs?: LabRecord[];
 }
 
 export interface ExamSummary {
@@ -46,6 +68,8 @@ export interface ExamSummary {
  */
 export interface CatalogExam extends ExamSummary {
   questionIds?: string[];
+  /** 今ある実技ラボの課題 ID の一覧。実技ラボの無い資格や、古いカタログには無い */
+  labIds?: string[];
 }
 
 export interface CategorySummary {
@@ -75,6 +99,10 @@ export interface CatalogResponse {
       drill: boolean;
       /** アーカイブした日時。アーカイブしていなければ null */
       archivedAt: string | null;
+      /** 実技ラボの課題数（無ければ 0） */
+      labCount: number;
+      /** 実技ラボの習熟度の集計 */
+      labMastery: MasteryCounts;
     })[];
   })[];
 }
@@ -104,6 +132,37 @@ export interface QuestionListResponse {
   drill: Drill | null;
   /** アーカイブした日時。アーカイブしていなければ null */
   archivedAt: string | null;
+  /** 実技ラボの一覧（課題文は含まない）と習熟度。無ければ空 */
+  labs: LabListItem[];
+}
+
+/** 実技ラボの一覧の 1 行 */
+export interface LabListItem extends QuestionProgress {
+  title: string;
+  domain?: string;
+  minutes?: number;
+}
+
+/** GET /exams/{category}/{exam}/labs/{id} */
+export interface LabDetailResponse extends LabRecord {
+  /** 資格の中での順番（1 始まり） */
+  number: number;
+  /** 資格の実技ラボの課題数 */
+  total: number;
+  /** 前後の課題 ID。端なら null */
+  prev: string | null;
+  next: string | null;
+  progress: QuestionProgress;
+}
+
+/** POST /exams/{category}/{exam}/labs/{id}/result のリクエスト（手元で採点した結果の自己申告） */
+export interface LabResultRequest {
+  passed: boolean;
+}
+
+/** POST /exams/{category}/{exam}/labs/{id}/result のレスポンス */
+export interface LabResultResponse {
+  progress: QuestionProgress;
 }
 
 /**

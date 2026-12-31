@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, Play, RotateCcw, StepForward } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, ChevronRight, Play, RotateCcw, StepForward } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import type { QuestionListResponse } from '../../../shared/types';
@@ -7,6 +7,7 @@ import { ErrorMessage, Loading } from '../components/Status';
 import { api } from '../lib/api';
 import { archivedDate } from '../lib/archive';
 import { shuffledOrder } from '../lib/choices';
+import { labMasteryLabel } from '../lib/lab';
 import { MASTERY_UI } from '../lib/mastery-ui';
 import { useApiResource } from '../lib/useApiResource';
 import { FILTERS, ORDERS, startSession, type StudyFilter, type StudyOrder } from '../lib/study-session';
@@ -39,7 +40,14 @@ export function ExamPage() {
   if (!data) return <Loading />;
 
   const questionPath = (id: string) => `/exams/${category}/${exam}/q/${encodeURIComponent(id)}`;
-  const { drill } = data;
+  const labPath = (id: string) => `/exams/${category}/${exam}/labs/${encodeURIComponent(id)}`;
+  const { drill, labs } = data;
+  // 実技だけの資格（CKA など）では、選択式の演習と問題マップを出さない
+  const hasQuestions = data.questions.length > 0;
+  const counts = [
+    hasQuestions && `全 ${data.questions.length} 問`,
+    labs.length > 0 && `実技ラボ ${labs.length} 課題`,
+  ].filter(Boolean);
 
   const start = async () => {
     const queue = order === 'random' ? shuffledOrder(targets.length).map((i) => targets[i]) : targets;
@@ -117,7 +125,7 @@ export function ExamPage() {
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 space-y-1">
             <p className="text-xs tabular-nums text-muted">
-              {data.exam.code && `${data.exam.code}・`}全 {data.questions.length} 問
+              {[data.exam.code, ...counts].filter(Boolean).join('・')}
             </p>
             <h1 className="text-xl font-bold leading-snug">{data.exam.name}</h1>
           </div>
@@ -150,104 +158,144 @@ export function ExamPage() {
             {archiveError}
           </p>
         )}
-        <MasteryBar counts={data.mastery} total={data.questions.length} />
+        {hasQuestions && <MasteryBar counts={data.mastery} total={data.questions.length} />}
       </section>
 
-      <section className="space-y-4 rounded-2xl border border-grid bg-surface p-5 shadow-sm">
-        <h2 className="font-semibold">演習を始める</h2>
-        {drill && (
-          <div className="flex flex-col gap-3 rounded-xl bg-plane p-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-sm">
-              <p className="font-semibold">途中の演習があります</p>
-              <p className="text-muted">
-                {FILTERS[drill.filter].label}・{ORDERS[drill.order]}、
-                <span className="tabular-nums">
-                  {drill.queue.length} 問中 {drill.queue.indexOf(drill.current) + 1} 問目から
-                </span>
-              </p>
+      {hasQuestions && (
+        <>
+          <section className="space-y-4 rounded-2xl border border-grid bg-surface p-5 shadow-sm">
+            <h2 className="font-semibold">演習を始める</h2>
+            {drill && (
+              <div className="flex flex-col gap-3 rounded-xl bg-plane p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="text-sm">
+                  <p className="font-semibold">途中の演習があります</p>
+                  <p className="text-muted">
+                    {FILTERS[drill.filter].label}・{ORDERS[drill.order]}、
+                    <span className="tabular-nums">
+                      {drill.queue.length} 問中 {drill.queue.indexOf(drill.current) + 1} 問目から
+                    </span>
+                  </p>
+                </div>
+                <button
+                  onClick={resume}
+                  className="flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-semibold text-on-fill hover:bg-accent-hover"
+                >
+                  <StepForward className="size-4" />
+                  続きから解く
+                </button>
+              </div>
+            )}
+            <div className="space-y-2">
+              <p className="text-xs text-muted">出題する問題</p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(FILTERS) as StudyFilter[]).map((f) => (
+                  <button key={f} className={option(filter === f)} aria-pressed={filter === f} onClick={() => setFilter(f)}>
+                    {FILTERS[f].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-2">
+              <p className="text-xs text-muted">出題順</p>
+              <div className="flex flex-wrap gap-2">
+                {(Object.keys(ORDERS) as StudyOrder[]).map((o) => (
+                  <button key={o} className={option(order === o)} aria-pressed={order === o} onClick={() => setOrder(o)}>
+                    {ORDERS[o]}
+                  </button>
+                ))}
+              </div>
+              {order === 'sequential' && (
+                <label className="flex items-center gap-2 text-sm text-ink-2">
+                  問
+                  <input
+                    type="number"
+                    inputMode="numeric"
+                    min={1}
+                    max={data.questions.length}
+                    value={from}
+                    onChange={(e) => setFrom(e.target.value)}
+                    placeholder="1"
+                    className="w-20 rounded-lg bg-surface px-2 py-1.5 text-right text-base tabular-nums ring-1 ring-grid focus:outline-none focus:ring-accent sm:text-sm"
+                  />
+                  から出題する
+                </label>
+              )}
             </div>
             <button
-              onClick={resume}
-              className="flex items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 font-semibold text-on-fill hover:bg-accent-hover"
+              onClick={() => void start()}
+              disabled={targets.length === 0 || starting}
+              className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-on-fill hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
             >
-              <StepForward className="size-4" />
-              続きから解く
+              <Play className="size-4" />
+              {targets.length > 0 ? `${targets.length} 問を解く` : '該当する問題がありません'}
             </button>
-          </div>
-        )}
-        <div className="space-y-2">
-          <p className="text-xs text-muted">出題する問題</p>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(FILTERS) as StudyFilter[]).map((f) => (
-              <button key={f} className={option(filter === f)} aria-pressed={filter === f} onClick={() => setFilter(f)}>
-                {FILTERS[f].label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="space-y-2">
-          <p className="text-xs text-muted">出題順</p>
-          <div className="flex flex-wrap gap-2">
-            {(Object.keys(ORDERS) as StudyOrder[]).map((o) => (
-              <button key={o} className={option(order === o)} aria-pressed={order === o} onClick={() => setOrder(o)}>
-                {ORDERS[o]}
-              </button>
-            ))}
-          </div>
-          {order === 'sequential' && (
-            <label className="flex items-center gap-2 text-sm text-ink-2">
-              問
-              <input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                max={data.questions.length}
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                placeholder="1"
-                className="w-20 rounded-lg bg-surface px-2 py-1.5 text-right text-base tabular-nums ring-1 ring-grid focus:outline-none focus:ring-accent sm:text-sm"
-              />
-              から出題する
-            </label>
-          )}
-        </div>
-        <button
-          onClick={() => void start()}
-          disabled={targets.length === 0 || starting}
-          className="flex w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-3 font-semibold text-on-fill hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40 sm:w-auto"
-        >
-          <Play className="size-4" />
-          {targets.length > 0 ? `${targets.length} 問を解く` : '該当する問題がありません'}
-        </button>
-      </section>
+          </section>
 
-      <section className="space-y-3 rounded-2xl border border-grid bg-surface p-5 shadow-sm">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="font-semibold">問題マップ</h2>
-          <button onClick={() => void reset()} className="flex items-center gap-1 text-xs text-muted hover:text-danger">
-            <RotateCcw className="size-3.5" />
-            履歴をリセット
-          </button>
-        </div>
-        {resetError && (
-          <p role="alert" className="text-xs text-danger">
-            {resetError}
-          </p>
-        )}
-        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
-          {data.questions.map((q) => (
-            <button
-              key={q.id}
-              onClick={() => openQuestion(q.id)}
-              title={`問${q.number}：${MASTERY_UI[q.mastery].label}（回答 ${q.attempts} 回）`}
-              className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs ring-1 ring-grid hover:bg-plane"
-            >
-              <span className={`size-2.5 shrink-0 rounded-full ${MASTERY_UI[q.mastery].dot}`} />
-              <span className="truncate tabular-nums">問{q.number}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+          <section className="space-y-3 rounded-2xl border border-grid bg-surface p-5 shadow-sm">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-semibold">問題マップ</h2>
+              <button onClick={() => void reset()} className="flex items-center gap-1 text-xs text-muted hover:text-danger">
+                <RotateCcw className="size-3.5" />
+                履歴をリセット
+              </button>
+            </div>
+            {resetError && (
+              <p role="alert" className="text-xs text-danger">
+                {resetError}
+              </p>
+            )}
+            <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+              {data.questions.map((q) => (
+                <button
+                  key={q.id}
+                  onClick={() => openQuestion(q.id)}
+                  title={`問${q.number}：${MASTERY_UI[q.mastery].label}（回答 ${q.attempts} 回）`}
+                  className="flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-left text-xs ring-1 ring-grid hover:bg-plane"
+                >
+                  <span className={`size-2.5 shrink-0 rounded-full ${MASTERY_UI[q.mastery].dot}`} />
+                  <span className="truncate tabular-nums">問{q.number}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        </>
+      )}
+
+      {labs.length > 0 && (
+        <section className="space-y-3 rounded-2xl border border-grid bg-surface p-5 shadow-sm">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-semibold">実技ラボ</h2>
+            {!hasQuestions && (
+              <button onClick={() => void reset()} className="flex items-center gap-1 text-xs text-muted hover:text-danger">
+                <RotateCcw className="size-3.5" />
+                履歴をリセット
+              </button>
+            )}
+          </div>
+          {!hasQuestions && resetError && (
+            <p role="alert" className="text-xs text-danger">
+              {resetError}
+            </p>
+          )}
+          <ul className="divide-y divide-grid">
+            {labs.map((lab) => (
+              <li key={lab.id}>
+                <Link to={labPath(lab.id)} className="group flex items-center gap-3 py-3">
+                  <span className={`size-2.5 shrink-0 rounded-full ${MASTERY_UI[lab.mastery].dot}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold leading-snug group-hover:text-accent">{lab.title}</span>
+                    <span className="block text-xs text-muted">
+                      {[lab.domain, lab.minutes && `目安 ${lab.minutes} 分`].filter(Boolean).join('・')}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-xs text-ink-2">{labMasteryLabel(lab.mastery)}</span>
+                  <ChevronRight className="size-4 shrink-0 text-muted transition-colors group-hover:text-accent" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
