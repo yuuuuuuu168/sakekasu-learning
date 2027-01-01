@@ -5,6 +5,7 @@ import { MasteryBar } from '../components/MasteryBar';
 import { ErrorMessage, Loading } from '../components/Status';
 import { api } from '../lib/api';
 import { archivedDate, splitArchived } from '../lib/archive';
+import { labMasteryLabel } from '../lib/lab';
 import { useApiResource } from '../lib/useApiResource';
 
 export function HomePage() {
@@ -63,7 +64,9 @@ export function HomePage() {
                           <span className="font-semibold text-ink-2">{exam.labCount - exam.labMastery.unanswered}</span> /{' '}
                           {exam.labCount} 課題
                         </p>
-                        {exam.questionCount === 0 && <MasteryBar counts={exam.labMastery} total={exam.labCount} />}
+                        {exam.questionCount === 0 && (
+                          <MasteryBar counts={exam.labMastery} total={exam.labCount} labelOf={labMasteryLabel} />
+                        )}
                       </>
                     )}
                   </div>

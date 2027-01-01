@@ -16,9 +16,12 @@ describe('実技ラボの表示', () => {
     expect(labMasteryLabel('mastered')).toBe('バッチリ');
   });
 
-  it('開始と採点のコマンドに課題 ID を入れる', () => {
-    const commands = labCommands('CKA-L001').map((c) => c.command);
-    expect(commands).toContain('./lab.sh start CKA-L001');
-    expect(commands).toContain('./lab.sh check CKA-L001');
+  it('どのコマンドにも課題 ID を入れる', () => {
+    // shell も課題 ID が要る（クラスタが Kubernetes の版ごとに分かれるため）
+    expect(labCommands('CKA-L001').map((c) => c.command)).toEqual([
+      './lab.sh start CKA-L001',
+      './lab.sh shell CKA-L001',
+      './lab.sh check CKA-L001',
+    ]);
   });
 });

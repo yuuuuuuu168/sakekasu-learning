@@ -39,6 +39,12 @@ URL は数えないので、英語のコマンドや英文の下書きはコー�
 テーマを優先する。スキルと検査スクリプトは [minorun365/unslop-ai-app](https://github.com/minorun365/unslop-ai-app)
 から取り込んだもの（[scripts/unslop/README.md](scripts/unslop/README.md)）。
 
+## スマホで確かめる端末
+
+スマホの表示は iPhone 18 Pro に合わせて確かめる。人間様が実際に見る端末のため。
+Playwright などのエミュレーションに iPhone 18 Pro の定義が無いときは、幅 402px・高さ 874px・3 倍を指定する
+（実機のスクリーンショットは 1206×2622）。
+
 ## AWS のインフラを触るとき
 
 `infra/` の CDK、デプロイのワークフロー、IAM のどれかを触るときは、

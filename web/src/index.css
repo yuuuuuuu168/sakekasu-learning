@@ -72,6 +72,13 @@
 .prose-slate :where(code):not(:where(pre code))::after {
   content: none;
 }
+/*
+ * 長い URL や区切りの無い識別子は、途中で折り返す。折り返せないと、スマホの幅でカードの外へはみ出し、
+ * ページ全体が横に動くようになる。コードブロックは対象にしない（横スクロールで読ませる）
+ */
+.prose-slate :where(a, code):not(:where(pre *)) {
+  overflow-wrap: anywhere;
+}
 .prose-slate pre {
   border: 1px solid var(--sk-border);
   background: var(--sk-night);
