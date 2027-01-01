@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { codeText } from '../lib/code';
+import { splitBareUrl } from '../lib/links';
 
 type CopyState = 'idle' | 'copied' | 'failed';
 const COPY_LABEL: Record<CopyState, string> = {
@@ -105,7 +106,27 @@ export function Markdown({
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+          a: ({ node: _node, children, href, ...props }) => {
+            // URL の直後に全角の補足が続くと、補足までがリンク先に入って開けなくなる。URL の部分だけをリンクにする
+            // 文字だけのリンクは、子が文字列 1 つか、文字列 1 つの配列で渡る
+            const only = Array.isArray(children) && children.length === 1 ? children[0] : children;
+            const bare = typeof only === 'string' ? splitBareUrl(only) : null;
+            if (!bare) {
+              return (
+                <a {...props} href={href} target="_blank" rel="noopener noreferrer">
+                  {children}
+                </a>
+              );
+            }
+            return (
+              <>
+                <a {...props} href={bare.url} target="_blank" rel="noopener noreferrer">
+                  {bare.url}
+                </a>
+                {bare.rest}
+              </>
+            );
+          },
           // 列の多い表は、狭い画面で右の列が切れるか、列が 1 文字幅まで縮む。表だけを横に送れる入れ物に入れる
           table: ({ node: _node, ...props }) => <TableScroll {...props} />,
           ...(copyCode ? { pre: ({ node: _node, ...props }) => <CodeBlock {...props} /> } : {}),
