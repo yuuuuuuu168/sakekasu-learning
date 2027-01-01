@@ -21,7 +21,8 @@ export function taskBody(task: string): string {
 export function labCommands(id: string): { command: string; what: string }[] {
   return [
     { command: `./lab.sh start ${id}`, what: '初期状態を作る' },
-    { command: './lab.sh shell', what: 'ラボ用クラスタにつながるシェルを開く' },
+    // クラスタは Kubernetes の版ごとに分かれるので、どの課題のクラスタかを課題 ID で指定する
+    { command: `./lab.sh shell ${id}`, what: 'この課題のクラスタにつながるシェルを開く' },
     { command: `./lab.sh check ${id}`, what: '採点する' },
   ];
 }
