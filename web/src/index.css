@@ -76,8 +76,47 @@
  * 長い URL や区切りの無い識別子は、途中で折り返す。折り返せないと、スマホの幅でカードの外へはみ出し、
  * ページ全体が横に動くようになる。コードブロックは対象にしない（横スクロールで読ませる）
  */
-.prose-slate :where(a, code):not(:where(pre *)) {
+.prose-slate :where(a, code):not(:where(pre *, table *)) {
   overflow-wrap: anywhere;
+}
+
+/*
+ * 表（Markdown の table）。列の多い表は、チャットやスマホの幅に収めようとすると、右の列が切れるか、
+ * 日本語の列が 1 文字幅まで縮んで縦に並ぶ。列に読める幅を持たせ、収まらない分は表だけを横に送る。
+ * 表の中の URL と code は折り返さず、列を広げる（上の規則の対象から外してある）
+ */
+.prose-slate .table-scroll {
+  overflow-x: auto;
+  margin-block: 2em;
+}
+.prose-slate > .table-scroll:first-child {
+  margin-top: 0;
+}
+.prose-slate > .table-scroll:last-child {
+  margin-bottom: 0;
+}
+.prose-slate .table-scroll > table {
+  margin: 0;
+}
+.prose-slate .table-scroll :where(th, td) {
+  min-width: 7em;
+}
+/* 続きがある側の端を薄く消す。地の色に依らないよう、重ねる色ではなくマスクで消す */
+.prose-slate .table-scroll[data-more-right] {
+  -webkit-mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+  mask-image: linear-gradient(to left, transparent, #000 2.5rem);
+}
+.prose-slate .table-scroll[data-more-left] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem);
+}
+.prose-slate .table-scroll[data-more-left][data-more-right] {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+  mask-image: linear-gradient(to right, transparent, #000 2.5rem, #000 calc(100% - 2.5rem), transparent);
+}
+.prose-slate .table-scroll:focus-visible {
+  outline: 2px solid var(--sk-accent);
+  outline-offset: 2px;
 }
 .prose-slate pre {
   border: 1px solid var(--sk-border);
