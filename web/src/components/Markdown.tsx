@@ -1,5 +1,5 @@
 import { Check, Copy } from 'lucide-react';
-import { useRef, useState, type ComponentPropsWithoutRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentPropsWithoutRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { codeText } from '../lib/code';
@@ -42,6 +42,51 @@ function CodeBlock({ children, ...props }: ComponentPropsWithoutRef<'pre'>) {
   );
 }
 
+/**
+ * 横に送れる表。入れ物の幅に収まらない表は、表だけを横スクロールにする（index.css の .table-scroll）。
+ * 続きがある側の端を薄く消して、切れているのではなく続きがあると分かるようにする
+ */
+function TableScroll(props: ComponentPropsWithoutRef<'table'>) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ left: false, right: false });
+
+  const update = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 1;
+    setMore((prev) => (prev.left === left && prev.right === right ? prev : { left, right }));
+  }, []);
+
+  useEffect(() => {
+    update();
+    const el = box.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    // 応答を流している間は表が伸びるので、入れ物と表の両方の大きさを見張る
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    return () => observer.disconnect();
+  }, [update]);
+
+  const scrollable = more.left || more.right;
+  return (
+    <div
+      ref={box}
+      onScroll={update}
+      className="table-scroll"
+      data-more-left={more.left || undefined}
+      data-more-right={more.right || undefined}
+      // 横に送れるときだけ、キーボードでも送れるようにする
+      tabIndex={scrollable ? 0 : undefined}
+      role={scrollable ? 'region' : undefined}
+      aria-label={scrollable ? '表（横にスクロールできます）' : undefined}
+    >
+      <table {...props} />
+    </div>
+  );
+}
+
 export function Markdown({
   children,
   className = '',
@@ -61,6 +106,8 @@ export function Markdown({
         remarkPlugins={[remarkGfm]}
         components={{
           a: ({ node: _node, ...props }) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+          // 列の多い表は、狭い画面で右の列が切れるか、列が 1 文字幅まで縮む。表だけを横に送れる入れ物に入れる
+          table: ({ node: _node, ...props }) => <TableScroll {...props} />,
           ...(copyCode ? { pre: ({ node: _node, ...props }) => <CodeBlock {...props} /> } : {}),
         }}
       >
