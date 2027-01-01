@@ -74,7 +74,7 @@ function LabView({ category, exam, lab }: { category: string; exam: string; lab:
           <h1 className="text-xl font-bold leading-snug">{lab.title}</h1>
           {meta && <p className="text-xs text-muted">{meta}</p>}
         </div>
-        <Markdown>{taskBody(lab.task)}</Markdown>
+        <Markdown copyCode>{taskBody(lab.task)}</Markdown>
       </article>
 
       <section className={`space-y-3 ${card}`}>
@@ -137,7 +137,7 @@ function LabView({ category, exam, lab }: { category: string; exam: string; lab:
   );
 }
 
-/** 押すと開く Markdown の欄。解説と同じ見た目にそろえる */
+/** 押すと開く Markdown の欄。解説と同じ見た目にそろえる。コマンドを手元へ写せるよう、コードブロックにコピーのボタンを付ける */
 function Disclosure({ title, children }: { title: string; children: string }) {
   const [open, setOpen] = useState(false);
   return (
@@ -148,7 +148,9 @@ function Disclosure({ title, children }: { title: string; children: string }) {
       </button>
       {open && (
         <div className="border-t border-grid p-4">
-          <Markdown className="prose-sm">{children}</Markdown>
+          <Markdown className="prose-sm" copyCode>
+            {children}
+          </Markdown>
         </div>
       )}
     </div>
