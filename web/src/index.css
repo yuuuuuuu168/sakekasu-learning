@@ -90,6 +90,53 @@
   padding: 0;
 }
 
+/*
+ * コピーのボタンが付いたコードブロック（Markdown の copyCode）。ボタンをコードに重ねると、狭い画面で
+ * 1 行目の終わりが隠れるので、ブロックの上端に帯を空けてそこへ置く。余白は pre の代わりに外枠が持つ
+ */
+.prose-slate .code-block {
+  position: relative;
+  margin-block: 1.7em;
+}
+.prose-slate > .code-block:first-child {
+  margin-top: 0;
+}
+.prose-slate > .code-block:last-child {
+  margin-bottom: 0;
+}
+.prose-slate .code-block > pre {
+  margin: 0;
+  padding-top: 2.75rem;
+}
+.prose-slate .code-copy {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2rem;
+  padding: 0 0.5rem;
+  border-radius: 0.25rem;
+  color: var(--tw-prose-pre-code);
+  font-family: var(--sk-font-sans);
+  font-size: 0.75rem;
+  line-height: 1;
+  transition: background-color 150ms var(--ease-out);
+  /* 押したときの色は下の :active で出す。ブラウザ既定の青い四角（角丸を無視する）は消す */
+  -webkit-tap-highlight-color: transparent;
+}
+.prose-slate .code-copy:hover {
+  background: color-mix(in srgb, var(--tw-prose-pre-code) 12%, transparent);
+}
+.prose-slate .code-copy:active {
+  background: color-mix(in srgb, var(--tw-prose-pre-code) 20%, transparent);
+}
+.prose-slate .code-copy:focus-visible {
+  outline: 2px solid var(--tw-prose-pre-code);
+  outline-offset: 2px;
+}
+
 /* AI の応答を流している間、本文の末尾にカーソルを出す（ChatPanel） */
 .chat-streaming .prose > :is(p, h1, h2, h3, h4, pre):last-child::after,
 .chat-streaming .prose > :is(ul, ol):last-child > li:last-child::after {
